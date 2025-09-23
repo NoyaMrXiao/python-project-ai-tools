@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI文本生成图片</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Helvetica Neue', 'Arial', sans-serif;
+            background: #fafafa;
+            min-height: 100vh;
+            color: #333;
+            line-height: 1.6;
+        }
+
+        .navbar {
+            background: white;
+            border-bottom: 1px solid #e8e8e8;
+            padding: 0 20px;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .nav-container {
+            max-width: 1200px;
+            margin: 0 auto;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            height: 60px;
+        }
+
+        .nav-brand {
+            font-size: 1.5em;
+            font-weight: 300;
+            color: #000;
+            text-decoration: none;
+        }
+
+        .nav-links {
+            display: flex;
+            gap: 30px;
+        }
+
+        .nav-link {
+            color: #666;
+            text-decoration: none;
+            font-weight: 300;
+            transition: color 0.2s ease;
+        }
+
+        .nav-link:hover, .nav-link.active {
+            color: #000;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 40px 20px;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 60px;
+        }
+
+        .header h1 {
+            color: #000;
+            font-size: 2.8em;
+            margin-bottom: 20px;
+            font-weight: 300;
+            letter-spacing: -0.02em;
+        }
+
+        .header p {
+            color: #666;
+            font-size: 1.1em;
+            font-weight: 300;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 60px;
+            align-items: start;
+        }
+
+        .input-section {
+            background: white;
+            border-radius: 0;
+            padding: 40px;
+            border: 1px solid #e8e8e8;
+            box-shadow: 0 2px 20px rgba(0, 0, 0, 0.08);
+        }
+
+        .input-section h2 {
+            color: #000;
+            font-size: 1.5em;
+            margin-bottom: 30px;
+            font-weight: 300;
+            letter-spacing: 0.5px;
+        }
+
+        .form-group {
+            margin-bottom: 30px;
+        }
+
+        .form-group label {
+            display: block;
+            color: #000;
+            font-weight: 300;
+            margin-bottom: 10px;
+            font-size: 1em;
+        }
+
+        .form-group input,
+        .form-group textarea,
+        .form-group select {
+            width: 100%;
+            padding: 15px;
+            border: 1px solid #e8e8e8;
+            border-radius: 0;
+            font-size: 1em;
+            font-family: inherit;
+            transition: border-color 0.2s ease;
+            background: #fafafa;
+        }
+
+        .form-group input:focus,
+        .form-group textarea:focus,
+        .form-group select:focus {
+            outline: none;
+            border-color: #000;
+            background: white;
+        }
+
+        .form-group textarea {
+            resize: vertical;
+            min-height: 120px;
+        }
+
+        .btn {
+            background: #000;
+            color: white;
+            border: 1px solid #000;
+            padding: 16px 32px;
+            border-radius: 0;
+            font-size: 1em;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            text-decoration: none;
+            display: inline-block;
+            font-weight: 300;
+            letter-spacing: 0.5px;
+            width: 100%;
+        }
+
+        .btn:hover {
+            background: #333;
+            border-color: #333;
+        }
+
+        .btn:disabled {
+            opacity: 0.3;
+            cursor: not-allowed;
+            background: #ccc;
+            border-color: #ccc;
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            margin: 20px 0;
+        }
+
+        .spinner {
+            border: 2px solid #f0f0f0;
+            border-top: 2px solid #000;
+            border-radius: 0;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .result-section {
+            background: white;
+            border-radius: 0;
+            padding: 40px;
+            border: 1px solid #e8e8e8;
+            box-shadow: 0 2px 20px rgba(0, 0, 0, 0.08);
+        }
+
+        .result-section h2 {
+            color: #000;
+            font-size: 1.5em;
+            margin-bottom: 30px;
+            font-weight: 300;
+            letter-spacing: 0.5px;
+        }
+
+        .image-preview {
+            width: 100%;
+            max-width: 100%;
+            border-radius: 0;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+            background: #fafafa;
+            padding: 20px;
+            border: 1px solid #e8e8e8;
+            display: none;
+        }
+
+        .placeholder {
+            background: #fafafa;
+            border: 2px dashed #ccc;
+            border-radius: 0;
+            padding: 80px 20px;
+            text-align: center;
+            color: #999;
+            font-weight: 300;
+        }
+
+        .error {
+            background: #fafafa;
+            color: #c62828;
+            padding: 20px;
+            border-radius: 0;
+            margin: 20px 0;
+            display: none;
+            border: 1px solid #e8e8e8;
+            font-weight: 300;
+        }
+
+        .success {
+            background: #fafafa;
+            color: #2e7d32;
+            padding: 20px;
+            border-radius: 0;
+            margin: 20px 0;
+            display: none;
+            border: 1px solid #e8e8e8;
+            font-weight: 300;
+        }
+
+        .preset-prompts {
+            margin-top: 30px;
+        }
+
+        .preset-prompts h3 {
+            color: #000;
+            font-size: 1.1em;
+            margin-bottom: 15px;
+            font-weight: 300;
+        }
+
+        .preset-list {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .preset-item {
+            background: #fafafa;
+            border: 1px solid #e8e8e8;
+            padding: 15px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            font-size: 0.9em;
+            color: #666;
+            font-weight: 300;
+        }
+
+        .preset-item:hover {
+            background: #f0f0f0;
+            border-color: #000;
+        }
+
+        .download-btn {
+            margin-top: 20px;
+            display: none;
+        }
+
+        @media (max-width: 768px) {
+            .main-content {
+                grid-template-columns: 1fr;
+                gap: 40px;
+            }
+            
+            .nav-links {
+                gap: 20px;
+            }
+            
+            .preset-list {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar">
+        <div class="nav-container">
+            <a href="/" class="nav-brand">AI工具集</a>
+            <div class="nav-links">
+                <a href="/" class="nav-link">背景移除</a>
+                <a href="/text-to-image" class="nav-link active">文本生成图片</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container">
+        <div class="header">
+            <h1>AI文本生成图片</h1>
+            <p>使用先进的AI技术，将您的文字描述转换为精美的图片</p>
+        </div>
+
+        <div class="main-content">
+            <div class="input-section">
+                <h2>输入描述</h2>
+                <form id="imageForm">
+                    <div class="form-group">
+                        <label for="prompt">图片描述</label>
+                        <textarea id="prompt" name="prompt" placeholder="请详细描述您想要生成的图片，例如：一只可爱的小猫坐在花园里，阳光明媚，油画风格" required></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="style">艺术风格</label>
+                        <select id="style" name="style">
+                            <option value="realistic">写实风格</option>
+                            <option value="anime">动漫风格</option>
+                            <option value="oil_painting">油画风格</option>
+                            <option value="watercolor">水彩画风格</option>
+                            <option value="digital_art">数字艺术</option>
+                            <option value="sketch">素描风格</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="quality">图片质量</label>
+                        <select id="quality" name="quality">
+                            <option value="standard">标准质量</option>
+                            <option value="high">高质量</option>
+                            <option value="ultra">超高质量</option>
+                        </select>
+                    </div>
+
+                    <button type="submit" class="btn" id="generateBtn">
+                        生成图片
+                    </button>
+                </form>
+
+                <div class="loading" id="loading">
+                    <div class="spinner"></div>
+                    <p>AI正在生成您的图片，请稍候...</p>
+                </div>
+
+                <div class="error" id="error"></div>
+                <div class="success" id="success"></div>
+
+                <div class="preset-prompts">
+                    <h3>预设提示词</h3>
+                    <div class="preset-list">
+                        <div class="preset-item" onclick="setPrompt('一只可爱的小猫坐在花园里，阳光明媚，油画风格')">
+                            可爱小猫
+                        </div>
+                        <div class="preset-item" onclick="setPrompt('未来城市夜景，霓虹灯闪烁，赛博朋克风格')">
+                            未来城市
+                        </div>
+                        <div class="preset-item" onclick="setPrompt('宁静的湖泊，倒映着雪山，水彩画风格')">
+                            宁静湖泊
+                        </div>
+                        <div class="preset-item" onclick="setPrompt('太空中的宇航员，地球在背景中，写实风格')">
+                            太空宇航员
+                        </div>
+                        <div class="preset-item" onclick="setPrompt('魔法森林，精灵和独角兽，奇幻风格')">
+                            魔法森林
+                        </div>
+                        <div class="preset-item" onclick="setPrompt('古典建筑，巴洛克风格，金碧辉煌')">
+                            古典建筑
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="result-section">
+                <h2>生成结果</h2>
+                <div id="imageContainer">
+                    <div class="placeholder">
+                        <p>生成的图片将显示在这里</p>
+                    </div>
+                </div>
+                <button class="btn download-btn" id="downloadBtn" onclick="downloadImage()">
+                    下载图片
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let generatedImageData = null;
+
+        // 表单提交处理
+        document.getElementById('imageForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            await generateImage();
+        });
+
+        // 设置预设提示词
+        function setPrompt(prompt) {
+            document.getElementById('prompt').value = prompt;
+        }
+
+        // 生成图片
+        async function generateImage() {
+            const prompt = document.getElementById('prompt').value.trim();
+            const style = document.getElementById('style').value;
+            const quality = document.getElementById('quality').value;
+
+            if (!prompt) {
+                showError('请输入图片描述');
+                return;
+            }
+
+            // 显示加载状态
+            document.getElementById('loading').style.display = 'block';
+            document.getElementById('generateBtn').disabled = true;
+            hideMessages();
+
+            const requestData = {
+                prompt: prompt,
+                style: style,
+                quality: quality
+            };
+
+            try {
+                const response = await fetch('/api/generate-image', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(requestData)
+                });
+
+                const result = await response.json();
+
+                if (result.success) {
+                    generatedImageData = result.image;
+                    displayImage(result.image);
+                    showSuccess('图片生成完成！');
+                } else {
+                    showError(result.error || '生成失败，请重试');
+                }
+            } catch (error) {
+                showError('网络错误，请检查连接后重试');
+                console.error('Error:', error);
+            } finally {
+                document.getElementById('loading').style.display = 'none';
+                document.getElementById('generateBtn').disabled = false;
+            }
+        }
+
+        // 显示图片
+        function displayImage(imageData) {
+            const container = document.getElementById('imageContainer');
+            container.innerHTML = `<img src="${imageData}" class="image-preview" alt="生成的图片">`;
+            document.getElementById('downloadBtn').style.display = 'block';
+        }
+
+        // 下载图片
+        function downloadImage() {
+            if (!generatedImageData) {
+                showError('没有可下载的图片');
+                return;
+            }
+
+            const link = document.createElement('a');
+            link.href = generatedImageData;
+            link.download = 'generated_image.png';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        // 显示错误信息
+        function showError(message) {
+            const errorDiv = document.getElementById('error');
+            errorDiv.textContent = message;
+            errorDiv.style.display = 'block';
+            document.getElementById('success').style.display = 'none';
+        }
+
+        // 显示成功信息
+        function showSuccess(message) {
+            const successDiv = document.getElementById('success');
+            successDiv.textContent = message;
+            successDiv.style.display = 'block';
+            document.getElementById('error').style.display = 'none';
+        }
+
+        // 隐藏消息
+        function hideMessages() {
+            document.getElementById('error').style.display = 'none';
+            document.getElementById('success').style.display = 'none';
+        }
+    </script>
+</body>
+</html>
