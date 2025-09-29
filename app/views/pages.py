@@ -15,3 +15,9 @@ def index():
 def text_to_image():
     """文本生成图片页面"""
     return render_template('text_to_image.html')
+
+
+@main_bp.route('/text-to-audio')
+def text_to_audio():
+    """文本转语音页面"""
+    return render_template('text_to_audio.html')

@@ -294,6 +294,20 @@
             display: none;
         }
 
+        .model-info {
+            margin-top: 8px;
+            padding: 10px;
+            background: #f8f9fa;
+            border: 1px solid #e9ecef;
+            border-radius: 4px;
+            font-size: 0.85em;
+            color: #666;
+        }
+
+        .model-info strong {
+            color: #333;
+        }
+
         @media (max-width: 768px) {
             .main-content {
                 grid-template-columns: 1fr;
@@ -349,6 +363,16 @@
                     </div>
 
                     <div class="form-group">
+                        <label for="model">选择模型</label>
+                        <select id="model" name="model">
+                            <option value="runwayml/stable-diffusion-v1-5">正在加载模型列表...</option>
+                        </select>
+                        <div class="model-info" id="modelInfo" style="display: none;">
+                            <small id="modelDetails"></small>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
                         <label for="quality">图片质量</label>
                         <select id="quality" name="quality">
                             <option value="standard">标准质量</option>
@@ -360,6 +384,9 @@
                     <button type="submit" class="btn" id="generateBtn">
                         生成图片
                     </button>
+                    <button type="button" class="btn btn-secondary" id="preloadBtn" onclick="preloadSelectedModel()" style="margin-left: 10px;">
+                        预加载模型
+                    </button>
                 </form>
 
                 <div class="loading" id="loading">
@@ -370,29 +397,6 @@
                 <div class="error" id="error"></div>
                 <div class="success" id="success"></div>
 
-                <div class="preset-prompts">
-                    <h3>预设提示词</h3>
-                    <div class="preset-list">
-                        <div class="preset-item" onclick="setPrompt('一只可爱的小猫坐在花园里，阳光明媚，油画风格')">
-                            可爱小猫
-                        </div>
-                        <div class="preset-item" onclick="setPrompt('未来城市夜景，霓虹灯闪烁，赛博朋克风格')">
-                            未来城市
-                        </div>
-                        <div class="preset-item" onclick="setPrompt('宁静的湖泊，倒映着雪山，水彩画风格')">
-                            宁静湖泊
-                        </div>
-                        <div class="preset-item" onclick="setPrompt('太空中的宇航员，地球在背景中，写实风格')">
-                            太空宇航员
-                        </div>
-                        <div class="preset-item" onclick="setPrompt('魔法森林，精灵和独角兽，奇幻风格')">
-                            魔法森林
-                        </div>
-                        <div class="preset-item" onclick="setPrompt('古典建筑，巴洛克风格，金碧辉煌')">
-                            古典建筑
-                        </div>
-                    </div>
-                </div>
             </div>
 
             <div class="result-section">
@@ -411,6 +415,143 @@
 
     <script>
         let generatedImageData = null;
+        let availableModels = [];
+
+        // 页面加载时初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            loadModels();
+        });
+
+        // 下载量格式化：按 k 显示且不带小数，例如 88k
+        function formatDownloads(n) {
+            if (!Number.isFinite(n)) return '0';
+            if (n >= 1000) return `${Math.floor(n / 1000)}k`;
+            return `${n}`;
+        }
+
+        // 加载模型列表
+        async function loadModels() {
+            try {
+                const response = await fetch('/api/models/text-to-image?limit=10&min_downloads=1000');
+                const data = await response.json();
+                
+                if (data.success) {
+                    // 兼容后端两种返回结构：{ data: { models: [...] }} 或 { models: [...] }
+                    availableModels = (data.data && data.data.models) ? data.data.models : (data.models || []);
+                    populateModelSelect();
+                    markLoadedModels();
+                } else {
+                    console.error('加载模型失败:', data.message);
+                    showFallbackModels();
+                }
+            } catch (error) {
+                console.error('加载模型时出错:', error);
+                showFallbackModels();
+            }
+        }
+
+        // 填充模型选择框
+        function populateModelSelect() {
+            const select = document.getElementById('model');
+            select.innerHTML = '';
+            
+            availableModels.forEach((model, index) => {
+                const option = document.createElement('option');
+                option.value = model.id;
+                option.textContent = `${model.name} (${formatDownloads(model.downloads)} 下载)`;
+                if (index === 0) {
+                    option.selected = true;
+                    updateModelInfo(model);
+                }
+                select.appendChild(option);
+            });
+        }
+
+        // 标记已加载模型
+        async function markLoadedModels() {
+            try {
+                const res = await fetch('/api/models/loaded');
+                const data = await res.json();
+                if (!data.success) return;
+                const loaded = data.data.loaded_models || {};
+                const select = document.getElementById('model');
+                [...select.options].forEach(opt => {
+                    if (loaded[opt.value]) {
+                        opt.textContent = `${opt.textContent}  ✅ 已加载`;
+                        opt.dataset.loaded = 'true';
+                    } else {
+                        opt.dataset.loaded = 'false';
+                    }
+                });
+            } catch (e) {
+                console.warn('无法获取已加载模型状态', e);
+            }
+        }
+
+        // 显示备用模型列表
+        function showFallbackModels() {
+            const select = document.getElementById('model');
+            select.innerHTML = `
+                <option value="runwayml/stable-diffusion-v1-5">Stable Diffusion v1.5 (默认)</option>
+                <option value="stabilityai/stable-diffusion-xl-base-1.0">Stable Diffusion XL</option>
+                <option value="CompVis/stable-diffusion-v1-4">Stable Diffusion v1.4</option>
+                <option value="runwayml/stable-diffusion-inpainting">Stable Diffusion Inpainting</option>
+                <option value="stabilityai/stable-diffusion-2-1">Stable Diffusion 2.1</option>
+            `;
+        }
+
+        // 更新模型信息显示
+        function updateModelInfo(model) {
+            const modelInfo = document.getElementById('modelInfo');
+            const modelDetails = document.getElementById('modelDetails');
+            
+            if (model) {
+                modelDetails.innerHTML = `
+                    <strong>${model.name}</strong><br>
+                    下载量: ${formatDownloads(model.downloads)} | 
+                    点赞: ${model.likes} | 
+                    标签: ${model.tags.slice(0, 3).join(', ')}
+                `;
+                modelInfo.style.display = 'block';
+            } else {
+                modelInfo.style.display = 'none';
+            }
+        }
+
+        // 模型选择变化处理
+        document.getElementById('model').addEventListener('change', function() {
+            const selectedModelId = this.value;
+            const selectedModel = availableModels.find(model => model.id === selectedModelId);
+            updateModelInfo(selectedModel);
+        });
+
+        // 预加载模型
+        async function preloadSelectedModel() {
+            const select = document.getElementById('model');
+            const model = select.value;
+            const btn = document.getElementById('preloadBtn');
+            btn.disabled = true;
+            btn.textContent = '正在加载...';
+            try {
+                const res = await fetch('/api/models/load', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ model })
+                });
+                const data = await res.json();
+                if (data.success) {
+                    showSuccess('模型加载完成');
+                    await markLoadedModels();
+                } else {
+                    showError(data.message || '模型加载失败');
+                }
+            } catch (e) {
+                showError('网络错误，无法加载模型');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = '预加载模型';
+            }
+        }
 
         // 表单提交处理
         document.getElementById('imageForm').addEventListener('submit', async function(e) {
@@ -428,6 +569,7 @@
             const prompt = document.getElementById('prompt').value.trim();
             const style = document.getElementById('style').value;
             const quality = document.getElementById('quality').value;
+            const model = document.getElementById('model').value;
 
             if (!prompt) {
                 showError('请输入图片描述');
@@ -442,7 +584,8 @@
             const requestData = {
                 prompt: prompt,
                 style: style,
-                quality: quality
+                quality: quality,
+                model: model
             };
 
             try {
