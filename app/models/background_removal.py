@@ -5,6 +5,11 @@ import torch
 from transformers import pipeline
 from typing import Dict, Any, Optional
 from PIL import Image
+import warnings
+
+# 忽略图像处理器警告
+warnings.filterwarnings("ignore", message=".*slow image processor.*")
+warnings.filterwarnings("ignore", message=".*use_fast.*")
 
 
 class BackgroundRemovalModel:
@@ -29,7 +34,8 @@ class BackgroundRemovalModel:
                 "image-segmentation", 
                 model=self.model_name, 
                 trust_remote_code=True, 
-                local_files_only=True
+                local_files_only=True,
+                use_fast=True  # 使用快速图像处理器
             )
             print("使用本地缓存的模型")
         except:
@@ -38,7 +44,8 @@ class BackgroundRemovalModel:
                 self.pipe = pipeline(
                     "image-segmentation", 
                     model=self.model_name, 
-                    trust_remote_code=True
+                    trust_remote_code=True,
+                    use_fast=True  # 使用快速图像处理器
                 )
                 print("模型下载成功")
             except Exception as e:
